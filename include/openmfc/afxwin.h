@@ -639,6 +639,26 @@ private:
     explicit CWnd(HWND);
     friend struct OpenMfcCWndConstruction;
 public:
+
+    int ModifyStyle(DWORD a, DWORD b, UINT flags = 0) { return ModifyStyle(m_hWnd, a, b, flags); }
+    int ModifyStyleEx(DWORD a, DWORD b, UINT flags = 0) { return ModifyStyleEx(m_hWnd, a, b, flags); }
+    static CWnd* GetActiveWindow() { return FromHandle(::GetActiveWindow()); }
+    static CWnd* GetCapture() { return FromHandle(::GetCapture()); }
+    CWnd* SetCapture() { return FromHandle(::SetCapture(m_hWnd)); }
+    void SetRedraw(BOOL draw = TRUE) { ::SendMessageW(m_hWnd, WM_SETREDRAW, draw, 0); }
+    void DrawMenuBar() { ::DrawMenuBar(m_hWnd); }
+    HICON SetIcon(HICON icon, BOOL big) { return (HICON)::SendMessageW(m_hWnd, WM_SETICON, big, (LPARAM)icon); }
+    void ScreenToClient(POINT* pt) const { ::ScreenToClient(m_hWnd, pt); }
+    CFont* GetFont() const;
+    void SetFont(CFont*, BOOL = TRUE);
+    void OnKeyDown(UINT, UINT, UINT);
+    UINT OnGetDlgCode();
+    void OnSize(UINT, int, int);
+    void OnActivate(UINT, CWnd*, BOOL);
+    void OnInitMenu(CMenu*);
+    void OnTimer(UINT_PTR);
+    LRESULT OnNcHitTest(CPoint);
+
     CWnd();
     virtual ~CWnd();
     
@@ -718,8 +738,8 @@ public:
     //-------------------------------------------------------------------------
     // Window handle access
     //-------------------------------------------------------------------------
-    HWND GetSafeHwnd() const { return m_hWnd; }
-    operator HWND() const { return m_hWnd; }
+    HWND GetSafeHwnd() const { return this ? m_hWnd : nullptr; }
+    operator HWND() const { return GetSafeHwnd(); }
     static CWnd* FromHandle(HWND hWnd);
     
     //-------------------------------------------------------------------------
@@ -923,7 +943,7 @@ public:
     int IsTopParentActive() const;
     BOOL IsDialogMessageW(MSG*);
     int IsTouchWindow() const;
-    int MessageBoxW(const WCHAR* p0, const WCHAR* p1, UINT p2);
+    int MessageBoxW(const WCHAR* p0, const WCHAR* p1 = nullptr, UINT p2 = MB_OK);
     LONGLONG OnActivateTopLevel(ULONGLONG p0, LONGLONG p1);
     int OnCharToItem(UINT p0, CListBox* p1, UINT p2);
     int OnCompareItem(int p0, COMPAREITEMSTRUCT* p1);
@@ -1744,6 +1764,8 @@ static_assert(sizeof(CFindReplaceDialog) == 0x380 && offsetof(CFindReplaceDialog
 class CWinApp : public CWinThread {
     DECLARE_DYNAMIC(CWinApp)
 public:
+    HICON LoadIconW(UINT id) const;
+
     CWinApp(const wchar_t* lpszAppName = nullptr);
     virtual ~CWinApp();
     
@@ -1912,6 +1934,7 @@ public:
 
 class CRect {
 public:
+    operator RECT() const { return {left,top,right,bottom}; }
     int left, top, right, bottom;
     
     CRect() : left(0), top(0), right(0), bottom(0) {}
@@ -2802,6 +2825,12 @@ public:
 class CEdit : public CWnd {
     DECLARE_DYNAMIC(CEdit)
 public:
+
+    void GetRect(RECT*) const;
+    void SetRectNP(const RECT*);
+    int LineIndex(int = -1) const;
+    int LineLength(int = -1) const;
+
     CEdit() = default;
     virtual ~CEdit() = default;
 
@@ -3280,9 +3309,37 @@ public:
 };
 
 // CListCtrl - List view control wrapper
+class CHeaderCtrl : public CWnd {
+  public:
+    BOOL GetItem(int, HDITEMW *) const;
+    BOOL SetItem(int, HDITEMW *);
+    int GetItemCount() const;
+};
 class CListCtrl : public CWnd {
     DECLARE_DYNAMIC(CListCtrl)
 public:
+
+    CHeaderCtrl* GetHeaderCtrl() const;
+    BOOL SetColumnOrderArray(int, int*);
+    BOOL GetColumnOrderArray(int*, int) const;
+    DWORD SetExtendedStyle(DWORD);
+    void OnDrawItem(int, LPDRAWITEMSTRUCT);
+    BOOL SetItemState(int, UINT, UINT);
+    BOOL SetColumnWidth(int, int);
+    int GetColumnWidth(int) const;
+    BOOL EnsureVisible(int, BOOL);
+    BOOL GetItemPosition(int, POINT*) const;
+    UINT GetItemState(int, UINT) const;
+    BOOL GetItemRect(int, RECT*, UINT) const;
+    void* GetFirstSelectedItemPosition() const;
+    int GetNextSelectedItem(void*&) const;
+    CImageList* SetImageList(CImageList*, int);
+    BOOL SetItem(const LVITEMW*);
+    BOOL SetItemCount(int);
+    BOOL SortItems(PFNLVCOMPARE, DWORD_PTR);
+    DWORD GetExtendedStyle() const;
+    CString GetItemText(int, int) const;
+
     CListCtrl() = default;
     virtual ~CListCtrl() = default;
 
@@ -3371,6 +3428,18 @@ public:
 class CTreeCtrl : public CWnd {
     DECLARE_DYNAMIC(CTreeCtrl)
 public:
+
+    CEdit* GetEditControl() const;
+    CImageList* SetImageList(CImageList*, int);
+    BOOL SortChildren(HTREEITEM);
+    UINT GetItemState(HTREEITEM, UINT) const;
+    BOOL SetItemState(HTREEITEM, UINT, UINT);
+    HTREEITEM GetNextItem(HTREEITEM, UINT) const;
+    BOOL Select(HTREEITEM, UINT);
+    BOOL GetItemRect(HTREEITEM, RECT*, BOOL) const;
+    HTREEITEM HitTest(POINT, UINT*) const;
+    CString GetItemText(HTREEITEM) const;
+
     CTreeCtrl() = default;
     virtual ~CTreeCtrl() = default;
 
@@ -3380,14 +3449,14 @@ public:
             pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
     }
 
-    void* InsertItem(const wchar_t* lpszItem, void* hParent = TVI_ROOT, void* hInsertAfter = TVI_LAST) {
+    HTREEITEM InsertItem(const wchar_t* lpszItem, void* hParent = TVI_ROOT, void* hInsertAfter = TVI_LAST) {
         if (!m_hWnd) return nullptr;
         TVINSERTSTRUCTW tvis = {};
         tvis.hParent = (HTREEITEM)hParent;
         tvis.hInsertAfter = (HTREEITEM)hInsertAfter;
         tvis.item.mask = TVIF_TEXT;
         tvis.item.pszText = const_cast<wchar_t*>(lpszItem);
-        return (void*)::SendMessageW(m_hWnd, TVM_INSERTITEMW, 0, (LPARAM)&tvis);
+        return (HTREEITEM)::SendMessageW(m_hWnd, TVM_INSERTITEMW, 0, (LPARAM)&tvis);
     }
     int DeleteItem(void* hItem) {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, TVM_DELETEITEM, 0, (LPARAM)hItem) : 0;
@@ -3412,8 +3481,8 @@ public:
         tvi.pszText = const_cast<wchar_t*>(lpszText);
         return (int)::SendMessageW(m_hWnd, TVM_SETITEMW, 0, (LPARAM)&tvi);
     }
-    void* GetSelectedItem() const {
-        return m_hWnd ? (void*)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_CARET, 0) : nullptr;
+    HTREEITEM GetSelectedItem() const {
+        return m_hWnd ? (HTREEITEM)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_CARET, 0) : nullptr;
     }
     int SelectItem(void* hItem) {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, TVM_SELECTITEM, TVGN_CARET, (LPARAM)hItem) : 0;
@@ -3421,17 +3490,17 @@ public:
     int Expand(void* hItem, unsigned int nCode) {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, TVM_EXPAND, nCode, (LPARAM)hItem) : 0;
     }
-    void* GetRootItem() const {
-        return m_hWnd ? (void*)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_ROOT, 0) : nullptr;
+    HTREEITEM GetRootItem() const {
+        return m_hWnd ? (HTREEITEM)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_ROOT, 0) : nullptr;
     }
-    void* GetChildItem(void* hItem) const {
-        return m_hWnd ? (void*)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_CHILD, (LPARAM)hItem) : nullptr;
+    HTREEITEM GetChildItem(void* hItem) const {
+        return m_hWnd ? (HTREEITEM)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_CHILD, (LPARAM)hItem) : nullptr;
     }
-    void* GetNextSiblingItem(void* hItem) const {
-        return m_hWnd ? (void*)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)hItem) : nullptr;
+    HTREEITEM GetNextSiblingItem(void* hItem) const {
+        return m_hWnd ? (HTREEITEM)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)hItem) : nullptr;
     }
-    void* GetParentItem(void* hItem) const {
-        return m_hWnd ? (void*)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_PARENT, (LPARAM)hItem) : nullptr;
+    HTREEITEM GetParentItem(void* hItem) const {
+        return m_hWnd ? (HTREEITEM)::SendMessageW(m_hWnd, TVM_GETNEXTITEM, TVGN_PARENT, (LPARAM)hItem) : nullptr;
     }
     uintptr_t GetItemData(void* hItem) const {
         if (!m_hWnd) return 0;
@@ -3788,6 +3857,11 @@ protected:
 class CRichEditCtrl : public CWnd {
     DECLARE_DYNAMIC(CRichEditCtrl)
 public:
+
+    BOOL GetModify() const;
+    void HideSelection(BOOL, BOOL);
+    COLORREF SetBackgroundColor(BOOL, COLORREF);
+
     CRichEditCtrl();
     virtual ~CRichEditCtrl();
 

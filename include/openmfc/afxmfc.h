@@ -2846,7 +2846,6 @@ protected:
 // CMFCPropertyGridProperty - Property grid property
 //=============================================================================
 #include "control_list.h"
-class CHeaderCtrl : public CWnd {};
 class CMFCHeaderCtrl : public CHeaderCtrl {
 public:
     CMFCHeaderCtrl();
