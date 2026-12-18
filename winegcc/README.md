@@ -25,3 +25,11 @@ the underlying objects valid. Do not mix the static backend with MFC DLLs.
 The default hooks in hooks.cpp provide no ActiveX hosting, automation,
 accessibility, touch gesture handling or dynamic layout. Applications
 requiring these features need further implementation and tests.
+
+## Message map compatibility
+
+Define OPENMFC_LEGACY_HANDLERS before including afxwin.h to use bare
+member names in ON_COMMAND, ON_MESSAGE and ON_NOTIFY_REFLECT. Leave
+it undefined when passing explicit member pointers. Each translation
+unit must use one convention for all three macros. Compile handlers-test.cc
+in both modes to check both forms.

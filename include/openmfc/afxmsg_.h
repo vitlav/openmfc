@@ -183,9 +183,16 @@ enum AfxSig {
 #endif
 #define OPENMFC_MAP_ENTRY(message,code,first,last,signature,function) \
     {message,static_cast<UINT>(code),first,last,signature,(AFX_PMSG)(function)},
-#define ON_MESSAGE(message,function) OPENMFC_MAP_ENTRY(message,0,0,0,AfxSig_l_w_l,function)
+// Pre-2005 MFC applications often pass an unqualified member name.
+// Explicit member pointers remain the default for modern callers.
+#ifdef OPENMFC_LEGACY_HANDLERS
+#define OPENMFC_HANDLER(member) &ThisClass::member
+#else
+#define OPENMFC_HANDLER(member) member
+#endif
+#define ON_MESSAGE(message,function) OPENMFC_MAP_ENTRY(message,0,0,0,AfxSig_l_w_l,OPENMFC_HANDLER(function))
 #define ON_REGISTERED_MESSAGE(message,function) OPENMFC_MAP_ENTRY(0xc000,0,0,0,reinterpret_cast<UINT_PTR>(&message),function)
-#define ON_COMMAND(id,function) OPENMFC_MAP_ENTRY(WM_COMMAND,CN_COMMAND,static_cast<WORD>(id),static_cast<WORD>(id),AfxSigCmd_v,function)
+#define ON_COMMAND(id,function) OPENMFC_MAP_ENTRY(WM_COMMAND,CN_COMMAND,static_cast<WORD>(id),static_cast<WORD>(id),AfxSigCmd_v,OPENMFC_HANDLER(function))
 #define ON_COMMAND_RANGE(first,last,function) OPENMFC_MAP_ENTRY(WM_COMMAND,CN_COMMAND,static_cast<WORD>(first),static_cast<WORD>(last),AfxSigCmd_RANGE,function)
 #define ON_COMMAND_EX(id,function) OPENMFC_MAP_ENTRY(WM_COMMAND,CN_COMMAND,static_cast<WORD>(id),static_cast<WORD>(id),AfxSigCmd_EX,function)
 #define ON_COMMAND_EX_RANGE(first,last,function) OPENMFC_MAP_ENTRY(WM_COMMAND,CN_COMMAND,static_cast<WORD>(first),static_cast<WORD>(last),AfxSigCmd_EX,function)
@@ -200,7 +207,7 @@ enum AfxSig {
 #define ON_UPDATE_COMMAND_UI_REFLECT(function) OPENMFC_MAP_ENTRY(WM_COMMAND+WM_REFLECT_BASE,static_cast<WORD>(CN_UPDATE_COMMAND_UI),0,0,AfxSigCmdUI,function)
 #define ON_CONTROL_REFLECT(code,function) OPENMFC_MAP_ENTRY(WM_COMMAND+WM_REFLECT_BASE,static_cast<WORD>(code),0,0,AfxSigCmd_v,function)
 #define ON_CONTROL_REFLECT_EX(code,function) OPENMFC_MAP_ENTRY(WM_COMMAND+WM_REFLECT_BASE,static_cast<WORD>(code),0,0,AfxSigCmd_b,function)
-#define ON_NOTIFY_REFLECT(code,function) OPENMFC_MAP_ENTRY(WM_NOTIFY+WM_REFLECT_BASE,static_cast<WORD>(code),0,0,AfxSigNotify_v,function)
+#define ON_NOTIFY_REFLECT(code,function) OPENMFC_MAP_ENTRY(WM_NOTIFY+WM_REFLECT_BASE,static_cast<WORD>(code),0,0,AfxSigNotify_v,OPENMFC_HANDLER(function))
 #define ON_NOTIFY_REFLECT_EX(code,function) OPENMFC_MAP_ENTRY(WM_NOTIFY+WM_REFLECT_BASE,static_cast<WORD>(code),0,0,AfxSigNotify_b,function)
 #define ON_WM_CREATE() OPENMFC_MAP_ENTRY(WM_CREATE,0,0,0,AfxSig_i_v_s,&ThisClass::OnCreate)
 #define ON_WM_DESTROY() OPENMFC_MAP_ENTRY(WM_DESTROY,0,0,0,AfxSig_v_v_v,&ThisClass::OnDestroy)
