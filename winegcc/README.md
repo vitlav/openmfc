@@ -33,3 +33,8 @@ member names in ON_COMMAND, ON_MESSAGE and ON_NOTIFY_REFLECT. Leave
 it undefined when passing explicit member pointers. Each translation
 unit must use one convention for all three macros. Compile handlers-test.cc
 in both modes to check both forms.
+
+For MinGW SDKs that lack the ITextDocument UUID, put winegcc/compat before
+the SDK on the include path. Its tom.h includes the SDK declarations and
+adds the UUID used by __uuidof. Omit this directory on newer SDKs that
+already declare the UUID.
